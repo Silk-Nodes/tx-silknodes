@@ -22,19 +22,30 @@
  *
  * Override the base with BASE_URL for staging/local runs.
  *
+ * Auth: since 2026-08-06 the API refuses requests that are not same-origin
+ * browser fetches unless they carry an x-api-key listed in the web app's
+ * API_KEYS (src/proxy.ts). This check sends HEALTH_API_KEY as that header.
+ * Without it every fetch is a 401 and the check reports the 401, not a
+ * stale pipeline.
+ *
  * Run locally any time:
  *   node scripts/check-feed-freshness.mjs
  */
 
 const BASE_URL = (process.env.BASE_URL || "https://tx.silknodes.io").replace(/\/$/, "");
+const API_KEY = process.env.HEALTH_API_KEY || "";
+if (!API_KEY) console.error("HEALTH_API_KEY is not set: the API will answer 401 to this check.");
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 
 async function getJson(path) {
   const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "cache-control": "no-cache" },
+    headers: { "cache-control": "no-cache", ...(API_KEY ? { "x-api-key": API_KEY } : {}) },
     signal: AbortSignal.timeout(20000),
   });
+  if (res.status === 401) {
+    throw new Error(API_KEY ? "HTTP 401, HEALTH_API_KEY is not in the web app's API_KEYS" : "HTTP 401, HEALTH_API_KEY is not set");
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -57,7 +68,7 @@ function fmt(ms) {
 
 const results = [];
 
-// 1) Realtime staking feed — proves the collector -> Postgres pipeline is live.
+// 1) Realtime staking feed: proves the collector -> Postgres pipeline is live.
 try {
   const feed = await getJson("/api/staking-feed");
   const ts = feed?.updatedAt ? new Date(feed.updatedAt).getTime() : NaN;
@@ -80,7 +91,7 @@ try {
 // series is dropped from analytics.
 const WARN_ONLY = new Set(["price-usd"]);
 
-// 2) Daily analytics datasets — prove the daily analytics pipeline is fresh.
+// 2) Daily analytics datasets , prove the daily analytics pipeline is fresh.
 try {
   const data = await getJson("/api/analytics-data");
   const datasets = data?.datasets ?? {};
@@ -103,7 +114,7 @@ try {
   results.push({ label: "analytics-data", detail: "/api/analytics-data", age: Infinity, ok: false, reason: `fetch failed: ${e.message}` });
 }
 
-console.log(`Analytics Data Health Check — ${new Date().toISOString()}`);
+console.log(`Analytics Data Health Check, ${new Date().toISOString()}`);
 console.log(`Target: ${BASE_URL}`);
 console.log("=".repeat(90));
 
@@ -124,7 +135,14 @@ console.log("=".repeat(90));
 // timer notify directly, with no GitHub Actions involved.
 async function alert(message) {
   const url = process.env.HEALTH_WEBHOOK_URL;
-  if (!url) return;
+  if (!url) {
+    console.error("(no alert sent: HEALTH_WEBHOOK_URL is not set)");
+    return;
+  }
+  if (!/^https:\/\//.test(url)) {
+    console.error("(no alert sent: HEALTH_WEBHOOK_URL is not an https URL, still the example placeholder?)");
+    return;
+  }
   try {
     await fetch(url, {
       method: "POST",
@@ -141,6 +159,7 @@ if (failures > 0) {
   console.error(`\n${failures} of ${results.length} checks FAILED.`);
   console.error("");
   console.error("Likely causes:");
+  console.error("  - HTTP 401: HEALTH_API_KEY missing, or not listed in the web app's API_KEYS");
   console.error("  - Staking feed stale: silknodes-collector.service wedged, or the site is down");
   console.error("  - Daily datasets stale: silknodes-daily-analytics.timer not firing");
   console.error("");
