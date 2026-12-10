@@ -42,7 +42,7 @@ import AnalyticsTab from "@/components/AnalyticsTab";
 import FlowsTab from "@/components/FlowsTab";
 import FeedbackTab from "@/components/FeedbackTab";
 import NewTag, { isNew } from "@/components/NewTag";
-import { FilmPopup, FilmButton, EARN_FILM } from "@/components/StablecoinsFilm";
+import { FilmPopup, FilmButton, EARN_FILM, RADAR_FILM } from "@/components/StablecoinsFilm";
 import GovernanceTab from "@/components/GovernanceTab";
 import PassportTab from "@/components/PassportTab";
 import PortfolioPanel from "@/components/PortfolioPanel";
@@ -72,6 +72,7 @@ type SeoPageKey = keyof typeof SEO_PAGES;
 import { useRWATokens } from "@/hooks/useRWATokens";
 import StablecoinsTab from "@/components/StablecoinsTab";
 import { TipsToggle } from "@/components/LoadingHints";
+import TestnetRadarTab from "@/components/TestnetRadarTab";
 import type { SmartToken } from "@/hooks/useRWATokens";
 
 // ─── Helpers ───
@@ -90,7 +91,7 @@ function formatUSD(num: number): string {
   return `$${num.toLocaleString()}`;
 }
 
-type TabId = "today" | "overview" | "analytics" | "flows" | "pse" | "calculator" | "validators" | "rwa" | "stablecoins" | "silknodes" | "portfolio" | "feedback" | "governance" | "passport";
+type TabId = "today" | "overview" | "analytics" | "flows" | "pse" | "calculator" | "validators" | "rwa" | "stablecoins" | "radar" | "silknodes" | "portfolio" | "feedback" | "governance" | "passport";
 
 // While PSE payouts are paused (6 Nov 2026 to 6 Dec 2027) staking APR is the
 // yield, so the calculator takes PSE's place in the main row and PSE moves to
@@ -119,7 +120,8 @@ const PRIMARY_TABS: { id: TabId; label: string; walletOnly?: boolean }[] = [
 // opening on /today.
 const EARN_NEW_UNTIL = EARN_FILM.until;
 
-const FEATURED = { id: "stablecoins" as TabId, label: "Stablecoins", until: "2026-10-31T23:59:59Z" };
+// Ends the same day the radar film stops opening on /today.
+const FEATURED = { id: "radar" as TabId, label: "Testnet Radar", until: RADAR_FILM.until };
 
 // Phones show four links and a More button. These primaries move into the
 // More menu there, so the row fits a 393px screen without swiping.
@@ -145,6 +147,7 @@ const TOOLS_TABS: { id: TabId; label: string; description: string; walletOnly?: 
   { id: "portfolio", label: "Portfolio", description: "Your wallets and delegations" },
   { id: "rwa", label: "RWA Explorer", description: "Tokenized assets on TX" },
   { id: "stablecoins", label: "Stablecoins", description: "Every dollar on TX, and USTX" },
+  { id: "radar", label: "Testnet Radar", description: "What is being built on testnet" },
   { id: "silknodes", label: "Silk Nodes", description: "About the validator" },
   { id: "feedback", label: "Feedback", description: "Share ideas with us" },
 ];
@@ -175,6 +178,7 @@ const PATHNAME_TO_TAB: Record<string, TabId> = {
   "/calculator": "calculator",
   "/rwa": "rwa",
   "/stablecoins": "stablecoins",
+  "/radar": "radar",
   "/silknodes": "silknodes",
   "/portfolio": "portfolio",
   "/feedback": "feedback",
@@ -228,7 +232,8 @@ export default function HomePage() {
   // hydrate against the deploy day. The tag waits for the client clock.
   const navClock = useClientClock();
   const earnNew = navClock && isNew(EARN_NEW_UNTIL);
-  const featuredNew = featuredLive;
+  // The link renders from the build (it has to be crawlable); the tag waits for the client clock.
+  const featuredNew = navClock && featuredLive;
   useEffect(() => {
     const center = () => {
       const c = navTabsRef.current;
@@ -793,7 +798,7 @@ export default function HomePage() {
         )}
         {activeTab === "today" && proposalIdFromUrl === null && (
           // Waits for the cookie banner so the two never stack.
-          <FilmPopup film={EARN_FILM} ready={cookieConsent !== null} />
+          <FilmPopup film={RADAR_FILM} ready={cookieConsent !== null} />
         )}
         {activeTab === "today" && (
           <TodayTab
@@ -887,6 +892,7 @@ export default function HomePage() {
         )}
 
         {activeTab === "stablecoins" && <StablecoinsTab />}
+        {activeTab === "radar" && <TestnetRadarTab />}
 
         {activeTab === "silknodes" && (
           <SilkNodesTab networkStatus={networkStatus} stakingData={stakingData} validators={validators} setActiveTab={setActiveTab} wallet={wallet} setShowWalletModal={setShowWalletModal} />
