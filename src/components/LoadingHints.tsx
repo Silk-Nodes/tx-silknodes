@@ -1,7 +1,7 @@
 "use client";
 
-// The loading card for /stablecoins, /analytics, /passport, /governance and
-// /validators.
+// The loading card for /stablecoins, /analytics, /passport, /governance,
+// /validators and /radar.
 //
 // Shown at most once per page per visit, and only if the data takes longer than
 // SHOW_AFTER_MS, so a fast load never shows it. The page's skeleton stays
@@ -25,7 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 
-type HintPage = "stablecoins" | "analytics" | "passport" | "governance" | "validators";
+type HintPage = "stablecoins" | "analytics" | "passport" | "governance" | "validators" | "radar";
 interface Hint { id: string; kind: "live" | "learn"; title: string; body: string; cta?: { label: string; href: string } }
 
 const SHOW_AFTER_MS = 700;
@@ -128,7 +128,9 @@ function markSeen(id: string) {
 /** Live hints before learn ones; unseen before seen; start over once all are seen. */
 function order(hints: Hint[]): Hint[] {
   const seen = new Set(readSeen());
-  const rank = (h: Hint) => (seen.has(h.id) ? 2 : 0) + (h.kind === "live" ? 0 : 1);
+  // The server already puts each page's tips in order (live first, except on
+  // /radar where testnet tips lead), so only push seen tips back. Sort is stable.
+  const rank = (h: Hint) => (seen.has(h.id) ? 1 : 0);
   return [...hints].sort((a, b) => rank(a) - rank(b));
 }
 
