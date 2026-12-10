@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import Shareable from "@/components/share/Shareable";
 import { FilmButton, RADAR_FILM } from "@/components/StablecoinsFilm";
+import LoadingHints from "@/components/LoadingHints";
 
 type LineId = "securities" | "repo" | "pools" | "oracle" | "staking" | "stablecoins" | "governance" | "launch" | "other";
 interface RadarBatch {
@@ -522,6 +523,8 @@ export default function TestnetRadarTab() {
       <div>
         <style>{STYLES}</style>
         <Head d={null} />
+        {/* Same slot in both returns, so React keeps one card and it turns to "ready" */}
+        <LoadingHints page="radar" ready={false} />
         <section className="panel rdr-panel">
           <div className="rdr-wait mono" style={MUTED}>
             {error ? "Testnet unreachable. Retrying in a few minutes." : "Scanning testnet, about 20 seconds."}
@@ -535,6 +538,7 @@ export default function TestnetRadarTab() {
     <div>
       <style>{STYLES}</style>
       <Head d={d} />
+      <LoadingHints page="radar" ready />
       <Hero d={d} />
       <div className="rdr-row"><Heatmap d={d} /></div>
       {d.rwa && d.rwa.assets.length > 0 && <div className="rdr-row"><RwaShelf s={d.rwa} /></div>}

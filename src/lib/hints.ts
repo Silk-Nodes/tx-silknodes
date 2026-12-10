@@ -1,4 +1,5 @@
-// Hints for the loading card on /stablecoins, /analytics and /passport.
+// Hints for the loading card on /stablecoins, /analytics, /passport,
+// /governance, /validators and /radar.
 //
 // Each hint teaches one thing about how TX works, with a number read live
 // from the chain or from our own collectors. Live hints (a vote in progress,
@@ -17,9 +18,10 @@ import { issuanceFactor } from "@/lib/chain-economics";
 import { fetchPSESchedule, PSE_CONFIG } from "@/lib/pse-calculator";
 import { liveCoins, liveFragments, issuerLog, issuerControls, activity } from "@/lib/stablecoins";
 import { GET as governanceRoute } from "@/app/api/governance/route";
+import { testnetRadar } from "@/lib/testnet-radar";
 
-export type HintPage = "stablecoins" | "analytics" | "passport" | "governance" | "validators";
-export const HINT_PAGES: HintPage[] = ["stablecoins", "analytics", "passport", "governance", "validators"];
+export type HintPage = "stablecoins" | "analytics" | "passport" | "governance" | "validators" | "radar";
+export const HINT_PAGES: HintPage[] = ["stablecoins", "analytics", "passport", "governance", "validators", "radar"];
 
 export interface Hint {
   id: string;            // stable, so a visitor is not shown the same hint twice
@@ -168,11 +170,11 @@ async function priceWeek() {
 
 async function build(page: HintPage): Promise<Hint[]> {
   const stc = page === "stablecoins", ana = page === "analytics", psp = page === "passport";
-  const govPage = page === "governance", valPage = page === "validators";
+  const govPage = page === "governance", valPage = page === "validators", rdr = page === "radar";
   const none = Promise.resolve(null);
   const [
     gov, schedule, snap, sParams, slash, gParams, mint, supply, pool, jailed, factor,
-    xw, sw, wave, whales, price, coins, routes, act, govData,
+    xw, sw, wave, whales, price, coins, routes, act, govData, radar,
   ] = await Promise.all([
     within(votingProposals()), within(fetchPSESchedule()), within(chainSnapshot()), within(stakingParams()),
     within(slashingParams()), within(govParams()), within(mintParams()), within(totalSupply()),
@@ -181,6 +183,9 @@ async function build(page: HintPage): Promise<Hint[]> {
     ana ? within(whaleShare()) : none, ana ? within(priceWeek()) : none,
     stc ? within(liveCoins()) : none, stc ? within(liveFragments()) : none, stc ? within(activity()) : none,
     govPage ? within(governanceData()) : none,
+    // The radar card shows while the first scan runs, so this read usually
+    // times out then. Its numbered hints only appear once a scan is cached.
+    rdr ? within(testnetRadar()) : none,
   ]);
   const ustx = coins?.find((c) => c.symbol === "USTX") ?? null;
   const [log, controls] = stc && ustx
@@ -546,6 +551,57 @@ async function build(page: HintPage): Promise<Hint[]> {
     );
   }
 
+  if (rdr) {
+    if (radar) {
+      const busiest = [...radar.lines].sort((a, b) => b.new7d - a.new7d)[0];
+      if (radar.totals.new7d > 0 && busiest) {
+        pageLive.push({
+          id: `radar-week-${radar.weeks[radar.weeks.length - 1]}`, kind: "live",
+          title: `${n0(radar.totals.new7d)} contracts went up on testnet this week`,
+          body: `${busiest.name} made ${n0(busiest.new7d)} of them. A busy week on testnet means a team is rehearsing, not that anything is about to launch.`,
+        });
+      }
+      const rwa = radar.rwa;
+      if (rwa && rwa.assets.length) {
+        const onMain = rwa.codes.filter((c) => c.onMainnet).length;
+        pageLive.push({
+          id: `radar-rwa-${rwa.assets.length}`, kind: "live",
+          title: `${n0(rwa.assets.length)} tokenized test assets sit on testnet`,
+          body: `Issued from ${rwa.codes.length} contracts, ${onMain} of them on mainnet so far. They are demo assets: testnet tokens are free to make and worth nothing.`,
+        });
+      }
+    }
+    pageLearn.push(
+      {
+        id: "radar-testnet", kind: "learn",
+        title: "Testnet is where TX teams rehearse",
+        body: "It runs the same software as mainnet, but its tokens come from a faucet and have no value. Teams deploy there first to test contracts before they go anywhere near real money.",
+      },
+      {
+        id: "radar-code-contract", kind: "learn",
+        title: "A code is uploaded once, a contract is made from it many times",
+        body: "Teams upload compiled contract code, then create contracts from it. One trading code can become a factory and dozens of pools, so the radar counts contracts and groups them by code.",
+      },
+      {
+        id: "radar-mainnet-match", kind: "learn",
+        title: "How the radar knows a contract reached mainnet",
+        body: "Every uploaded code has a checksum of its compiled bytes. When the same checksum shows up on mainnet, the exact code that was tested is live there too.",
+      },
+      {
+        id: "radar-no-names", kind: "learn",
+        title: "The radar shows product lines, never project names",
+        body: "Contract labels are typed by whoever deploys and often name a project. The radar files each contract by what its code does, such as a pool or a broker, and never prints the label.",
+      },
+      {
+        id: "radar-smart-tokens", kind: "learn",
+        title: "Tokens on TX can carry their own rules",
+        body: "An issuer can switch on features when creating a token, such as minting more later, freezing or a whitelist of holders. The tokenized test assets use these to act like regulated securities.",
+      },
+    );
+  }
+
+  // The radar is about testnet, so its own tips lead even ahead of a live vote.
+  if (rdr) return [...pageLive, ...pageLearn, ...live, ...learn];
   return [...pageLive, ...live, ...pageLearn, ...learn];
 }
 
