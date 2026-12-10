@@ -45,6 +45,8 @@ interface Radar {
 }
 
 const REFRESH_MS = 10 * 60_000;
+const RETRY_MS = 5_000;
+const FAILS_BEFORE_ERROR = 3;
 const MUTED = { color: "var(--text-light)" } as const;
 
 const LINE_NAME: Record<LineId, string> = {
@@ -216,20 +218,34 @@ function useRadar() {
   const [data, setData] = useState<Radar | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    // Until the first scan lands, ask again soon: 202 means the server is still
+    // scanning, and a gateway timeout right after a deploy is the same thing.
+    // Only after FAILS_BEFORE_ERROR misses in a row does the page say testnet
+    // is unreachable. Once there is data, refresh on the slow timer.
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let fails = 0;
+    let have = false;
     const load = async () => {
+      let next = REFRESH_MS;
       try {
         const res = await fetch("/api/testnet-radar", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const j = (await res.json()) as Radar;
-        if (alive) { setData(j); setError(null); }
+        if (res.status === 202) { if (!have) next = RETRY_MS; }
+        else if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        else {
+          const j = (await res.json()) as Radar;
+          have = true; fails = 0;
+          if (alive) { setData(j); setError(null); }
+        }
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
+        fails++;
+        if (!have) next = RETRY_MS * Math.min(fails, 6);
+        if (alive && fails >= FAILS_BEFORE_ERROR) setError(e instanceof Error ? e.message : String(e));
       }
+      if (alive) timer = setTimeout(load, next);
     };
     load();
-    const t = setInterval(load, REFRESH_MS);
-    return () => { alive = false; clearInterval(t); };
+    return () => { alive = false; clearTimeout(timer); };
   }, []);
   return { data, error };
 }
@@ -527,7 +543,7 @@ export default function TestnetRadarTab() {
         <LoadingHints page="radar" ready={false} />
         <section className="panel rdr-panel">
           <div className="rdr-wait mono" style={MUTED}>
-            {error ? "Testnet unreachable. Retrying in a few minutes." : "Scanning testnet, about 20 seconds."}
+            {error ? "Testnet unreachable. Still trying." : "Scanning testnet, about 20 seconds."}
           </div>
         </section>
       </div>
