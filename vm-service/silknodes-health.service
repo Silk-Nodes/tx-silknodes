@@ -15,7 +15,8 @@ Environment=NODE_ENV=production
 # BASE_URL defaults to https://tx.silknodes.io in the script; override here if
 # you ever want to point the check at a staging origin.
 # Set HEALTH_WEBHOOK_URL (Discord/Slack incoming webhook) to get an alert on
-# failure. The "-" prefix keeps the timer firing even if the file is absent.
+# failure, and HEALTH_API_KEY to a key listed in the web app's API_KEYS
+# (without it the API answers 401 and every run fails). The "-" prefix keeps the timer firing even if the file is absent.
 EnvironmentFile=-/home/%i/.silknodes-health.env
 TimeoutStartSec=2min
 
