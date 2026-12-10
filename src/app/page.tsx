@@ -72,6 +72,7 @@ type SeoPageKey = keyof typeof SEO_PAGES;
 import { useRWATokens } from "@/hooks/useRWATokens";
 import StablecoinsTab from "@/components/StablecoinsTab";
 import { TipsToggle } from "@/components/LoadingHints";
+import TestnetRadarTab from "@/components/TestnetRadarTab";
 import type { SmartToken } from "@/hooks/useRWATokens";
 
 // ─── Helpers ───
@@ -90,7 +91,7 @@ function formatUSD(num: number): string {
   return `$${num.toLocaleString()}`;
 }
 
-type TabId = "today" | "overview" | "analytics" | "flows" | "pse" | "calculator" | "validators" | "rwa" | "stablecoins" | "silknodes" | "portfolio" | "feedback" | "governance" | "passport";
+type TabId = "today" | "overview" | "analytics" | "flows" | "pse" | "calculator" | "validators" | "rwa" | "stablecoins" | "radar" | "silknodes" | "portfolio" | "feedback" | "governance" | "passport";
 
 // While PSE payouts are paused (6 Nov 2026 to 6 Dec 2027) staking APR is the
 // yield, so the calculator takes PSE's place in the main row and PSE moves to
@@ -145,6 +146,7 @@ const TOOLS_TABS: { id: TabId; label: string; description: string; walletOnly?: 
   { id: "portfolio", label: "Portfolio", description: "Your wallets and delegations" },
   { id: "rwa", label: "RWA Explorer", description: "Tokenized assets on TX" },
   { id: "stablecoins", label: "Stablecoins", description: "Every dollar on TX, and USTX" },
+  { id: "radar", label: "Testnet Radar", description: "What is being built on testnet" },
   { id: "silknodes", label: "Silk Nodes", description: "About the validator" },
   { id: "feedback", label: "Feedback", description: "Share ideas with us" },
 ];
@@ -175,6 +177,7 @@ const PATHNAME_TO_TAB: Record<string, TabId> = {
   "/calculator": "calculator",
   "/rwa": "rwa",
   "/stablecoins": "stablecoins",
+  "/radar": "radar",
   "/silknodes": "silknodes",
   "/portfolio": "portfolio",
   "/feedback": "feedback",
@@ -887,6 +890,7 @@ export default function HomePage() {
         )}
 
         {activeTab === "stablecoins" && <StablecoinsTab />}
+        {activeTab === "radar" && <TestnetRadarTab />}
 
         {activeTab === "silknodes" && (
           <SilkNodesTab networkStatus={networkStatus} stakingData={stakingData} validators={validators} setActiveTab={setActiveTab} wallet={wallet} setShowWalletModal={setShowWalletModal} />
