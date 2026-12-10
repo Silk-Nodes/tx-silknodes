@@ -15,15 +15,22 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import Shareable from "@/components/share/Shareable";
+import { FilmButton, RADAR_FILM } from "@/components/StablecoinsFilm";
 
 type LineId = "securities" | "repo" | "pools" | "oracle" | "staking" | "stablecoins" | "governance" | "launch" | "other";
-interface RadarContract {
+interface RadarBatch {
   line: LineId; component: string; codeId: number; createdHeight: number;
-  createdAt: string | null; calls7d: number | null; onMainnet: boolean;
+  createdAt: string | null; firstAt: string | null; count: number; blocks: number; calls7d: number; onMainnet: boolean; symbols: string[];
+  parts: { component: string; count: number }[];
+}
+interface RwaAsset { symbol: string; description: string; assetClass: string; mintable: boolean; supply: number; issuedAt: string | null; height: number }
+interface RwaSuite {
+  assets: RwaAsset[]; classes: { name: string; count: number }[]; issuers: number; batches: number;
+  mintable: number; withSupply: number; codes: { component: string; codeId: number; onMainnet: boolean }[];
 }
 interface RadarLine {
   id: LineId; name: string; blurb: string; new7d: number; newWindow: number; calls7d: number;
-  lastDeployed: string | null; onMainnet: number; weekly: number[];
+  lastDeployed: string | null; onMainnet: number; codes: number; codesOnMainnet: number; weekly: number[];
   components: { name: string; deployments: number; lastDeployed: string | null; calls7d: number; onMainnet: boolean }[];
 }
 interface Radar {
@@ -31,7 +38,8 @@ interface Radar {
   totals: { new7d: number; newWindow: number; lines7d: number; calls7d: number; onMainnet: number };
   lines: RadarLine[]; weeks: string[]; weekly: number[];
   topUsed: { line: LineId; component: string; calls7d: number; contracts: number }[];
-  latest: RadarContract[];
+  latest: RadarBatch[];
+  rwa: RwaSuite | null;
   scan: { codes: number; contracts: number; complete: boolean };
 }
 
@@ -75,12 +83,13 @@ const STYLES = `
   .rdr-cell.s1 { background: color-mix(in srgb, var(--brand-accent) 22%, transparent); }
   .rdr-cell.s2 { background: color-mix(in srgb, var(--brand-accent) 42%, transparent); }
   .rdr-cell.s3 { background: color-mix(in srgb, var(--brand-accent) 66%, transparent); color: #101208; }
+  /* Dark only: at 42% the light numerals fall to 3.3:1, so the second step sits lower. */
+  [data-theme="dark"] .rdr-cell.s2 { background: color-mix(in srgb, var(--brand-accent) 27%, transparent); }
+  [data-theme="dark"] .rdr-badge { background: color-mix(in srgb, var(--brand-accent) 20%, transparent); }
   .rdr-cell.s4 { background: var(--brand-accent); color: #101208; }
   .rdr-cell.now { outline: 1.5px solid var(--text-dark); outline-offset: 1px; }
   .rdr-sep { grid-column: 1 / -1; height: 1px; background: rgba(128,128,128,0.14); margin: 4px 0; }
   .rdr-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 0.74rem; }
-  .rdr-scale-note { margin-left: auto; }
-  @media (max-width: 760px) { .rdr-scale-note { margin-left: 0; flex-basis: 100%; margin-top: 6px; line-height: 1.5; } }
   .rdr-scale .rdr-cell { width: 26px; height: 16px; font-size: 0.66rem; }
 
   /* 3. progress track */
@@ -114,6 +123,59 @@ const STYLES = `
   .rdr-tl-meta { font-size: 0.76rem; color: var(--text-light); margin-top: 1px; }
   .rdr-badge { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-left: 6px;
     background: color-mix(in srgb, var(--brand-accent) 30%, transparent); color: var(--text-dark); white-space: nowrap; }
+
+  /* 2b. mainnet state under each track */
+
+  /* 3. RWA shelf */
+  .rdr-kpis { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .rdr-kpi { border-radius: 10px; padding: 16px 18px; background: rgba(128,128,128,0.07); display: flex; flex-direction: column; min-width: 0; }
+  .rdr-kpi-num { font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; line-height: 1; color: var(--text-dark); }
+  .rdr-kpi-num small { font-size: 1rem; font-weight: 700; letter-spacing: 0; color: var(--text-light); margin-left: 6px; }
+  .rdr-kpi-foot { margin-top: auto; padding-top: 12px; font-size: 0.76rem; color: var(--text-light); }
+  .rdr-fun { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; margin-top: auto; }
+  .rdr-fun-k { font-size: 0.8rem; color: var(--text-dark); white-space: nowrap; }
+  .rdr-fun-bar { height: 10px; border-radius: 5px; background: rgba(128,128,128,0.12); overflow: hidden; }
+  .rdr-fun-bar i { display: block; height: 100%; border-radius: 5px; background: var(--brand-accent); min-width: 4px; }
+  .rdr-fun-v { font-family: var(--font-mono); font-weight: 700; font-size: 0.84rem; color: var(--text-dark); text-align: right; }
+  .rdr-parts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .rdr-part { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(128,128,128,0.55); }
+  .rdr-part.on { border-color: var(--brand-accent); background: var(--brand-accent); }
+  .rdr-pill { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap;
+    border: 1px solid rgba(128,128,128,0.45); color: var(--text-light); }
+  .rdr-pill.on { border-color: transparent; background: var(--brand-accent); color: #101208; }
+  .rdr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0 14px; }
+  .rdr-chip { font-size: 0.78rem; padding: 6px 12px; border-radius: 16px; border: 1px solid rgba(128,128,128,0.3); background: transparent;
+    color: var(--text-dark); cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .rdr-chip b { font-family: var(--font-mono); margin-left: 6px; color: var(--text-light); font-weight: 700; }
+  .rdr-chip[aria-pressed="true"] { background: var(--text-dark); border-color: var(--text-dark); color: var(--nav-solid-bg); }
+  .rdr-chip[aria-pressed="true"] b { color: inherit; opacity: 0.75; }
+  .rdr-assets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .rdr-asset { border-radius: 10px; padding: 12px 14px; background: rgba(128,128,128,0.07); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .rdr-asset-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .rdr-asset-sym { font-family: var(--font-mono); font-weight: 800; font-size: 0.9rem; color: var(--text-dark); }
+  .rdr-legend { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.74rem; color: var(--text-light); white-space: nowrap; }
+  .rdr-legend i { width: 3px; height: 14px; border-radius: 2px; background: var(--brand-accent); }
+  .rdr-asset.mint { box-shadow: inset 3px 0 0 var(--brand-accent); }
+  .rdr-asset-sup { font-size: 0.72rem; font-weight: 700; color: var(--text-dark); background: color-mix(in srgb, var(--brand-accent) 35%, transparent); padding: 1px 7px; border-radius: 8px; }
+  [data-theme="dark"] .rdr-asset-sup { background: color-mix(in srgb, var(--brand-accent) 20%, transparent); }
+  .rdr-track-h { align-self: end; padding-bottom: 4px; }
+  .rdr-asset-desc { font-size: 0.8rem; line-height: 1.4; color: var(--text-dark); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
+  @media (max-width: 1180px) { .rdr-assets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 980px) { .rdr-kpis { grid-template-columns: minmax(0, 1fr); } .rdr-assets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .rdr-assets { grid-template-columns: minmax(0, 1fr); } }
+
+  .rdr-more { align-self: center; margin-top: 14px; font-size: 0.8rem; font-weight: 700; padding: 8px 18px; border-radius: 18px; cursor: pointer;
+    border: 1px solid rgba(128,128,128,0.35); background: transparent; color: var(--text-dark); font-family: inherit; white-space: nowrap; }
+  .rdr-more:hover { border-color: var(--text-dark); }
+
+  /* 4b. batch in the timeline */
+  .rdr-tl-batch { margin-top: 6px; }
+  .rdr-tl-batch summary { cursor: pointer; font-size: 0.74rem; color: var(--text-light); list-style: none; }
+  .rdr-tl-batch summary::-webkit-details-marker { display: none; }
+  .rdr-tl-batch summary::before { content: "\\25B8  "; }
+  .rdr-tl-batch[open] summary::before { content: "\\25BE  "; }
+  .rdr-syms { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .rdr-sym { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,0.12); color: var(--text-dark); }
 
   .rdr-foot { margin-top: 14px; font-size: 0.76rem; line-height: 1.6; }
   .rdr-wait { padding: 40px 0; text-align: center; font-size: 0.86rem; }
@@ -186,12 +248,12 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
 function Head({ d }: { d: Radar | null }) {
   return (
     <div className="rdr-head">
-      <h1 className="page-title" style={{ color: "var(--text-dark)" }}>Testnet radar</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px 16px" }}>
+        <h1 className="page-title" style={{ color: "var(--text-dark)" }}>Testnet radar</h1>
+        <FilmButton film={RADAR_FILM} />
+      </div>
       <p className="section-sub" style={{ ...MUTED, marginTop: 4 }}>
-        What is being deployed on TX testnet, by product line. Scanned from the chain every hour{d ? `, last ${ago(d.asOf)}` : ""}.
-      </p>
-      <p className="rdr-note" style={MUTED}>
-        Testnet contracts are rehearsals. Nothing here is a launch date, and contract names are set by whoever deploys them.
+        New contracts on TX testnet. Rehearsals, not launch dates.{d ? ` Updated ${ago(d.asOf)}.` : ""}
       </p>
     </div>
   );
@@ -199,26 +261,20 @@ function Head({ d }: { d: Radar | null }) {
 
 // 1. Is anything happening?
 function Hero({ d }: { d: Radar }) {
-  const busiest = [...d.lines].sort((a, b) => b.new7d - a.new7d)[0];
-  const lastAny = d.latest[0]?.createdAt ?? null;
-  const line = d.totals.new7d > 0 && busiest?.new7d > 0
-    ? `new contracts on testnet this week, most of them in ${busiest.name.toLowerCase()}.`
-    : `new contracts this week. The last one landed ${ago(lastAny)}.`;
   const data = d.weekly.map((v, i) => ({ v, label: i === d.weekly.length - 1 ? "this week" : day(d.weeks[i]) }));
   return (
-    <Panel title="This week on testnet">
+    <Panel title="This week">
       <div className="rdr-hero">
         <div>
           <div className="rdr-hero-num">{n(d.totals.new7d)}</div>
-          <div className="rdr-hero-line">{line}</div>
+          <div className="rdr-hero-line">new contracts</div>
           <div className="rdr-facts" style={MUTED}>
+            <span><b>{n(d.totals.calls7d)}</b> calls</span>
             <span><b>{n(d.totals.newWindow)}</b> in 8 weeks</span>
-            <span><b>{n(d.totals.calls7d)}</b> contract calls this week</span>
-            <span><b>{n(d.totals.onMainnet)}</b> already share code with mainnet</span>
           </div>
         </div>
         <div>
-          <div className="rdr-chart-cap" style={MUTED}>Contracts deployed per week</div>
+          <div className="rdr-chart-cap" style={MUTED}>Per week</div>
           <div style={{ height: 170 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 18, right: 0, left: 0, bottom: 0 }}>
@@ -249,16 +305,39 @@ function Hero({ d }: { d: Radar }) {
 }
 
 // 2 and 3. What is being built, when, and how far along.
-function Track({ l }: { l: RadarLine }) {
-  const steps: [string, boolean][] = [["on testnet", true], ["in use", l.calls7d > 0], ["on mainnet", l.onMainnet > 0]];
+const STEPS: [string, string][] = [
+  ["testnet", "Deployed on testnet"],
+  ["in use", "Called at least once in the past 7 days"],
+  ["mainnet", "Same compiled code is on mainnet"],
+];
+
+function TrackHead() {
   return (
-    <div className="rdr-track" aria-label={steps.map(([k, on]) => `${k} ${on ? "yes" : "no"}`).join(", ")}>
-      {steps.map(([k, on], i) => (
+    <div className="rdr-track rdr-track-h">
+      {STEPS.map(([k, tip], i) => (
         <div key={k} style={{ display: "contents" }}>
-          {i > 0 && <span className={`rdr-link ${on ? "on" : ""}`} />}
-          <div className="rdr-step">
-            <span className={`rdr-dot ${on ? "on" : ""}`} />
-            <span className={`rdr-step-k ${on ? "on" : ""}`}>{k}</span>
+          {i > 0 && <span className="rdr-link" style={{ visibility: "hidden" }} />}
+          <div className="rdr-step"><span className="rdr-step-k" title={tip}>{k}</span></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Track({ l }: { l: RadarLine }) {
+  const on = [true, l.calls7d > 0, l.codesOnMainnet > 0];
+  const label = `${l.codesOnMainnet}/${l.codes}`;
+  return (
+    <div
+      className="rdr-track"
+      aria-label={`${STEPS.map(([k], i) => `${k} ${on[i] ? "yes" : "no"}`).join(", ")}, ${l.codesOnMainnet} of ${l.codes} codes on mainnet`}
+    >
+      {STEPS.map(([k, tip], i) => (
+        <div key={k} style={{ display: "contents" }}>
+          {i > 0 && <span className={`rdr-link ${on[i] ? "on" : ""}`} />}
+          <div className="rdr-step" title={i === 2 ? `${l.codesOnMainnet} of ${l.codes} codes on mainnet` : tip}>
+            <span className={`rdr-dot ${on[i] ? "on" : ""}`} />
+            <span className="rdr-step-k mono">{i === 2 ? label : "\u00a0"}</span>
           </div>
         </div>
       ))}
@@ -269,24 +348,18 @@ function Track({ l }: { l: RadarLine }) {
 function Heatmap({ d }: { d: Radar }) {
   const last = d.weeks.length - 1;
   return (
-    <Panel
-      title="What is being built, week by week"
-      sub="Each square is one week of new contracts for a product line. Darker means more. The track on the right shows how far each line has come."
-    >
+    <Panel title="By product line">
       <div className="rdr-heat-wrap">
         <div className="rdr-heat" role="table" aria-label="New contracts per product line per week">
           <div className="rdr-heat-h left">Product line</div>
           {d.weeks.map((w, i) => (
             <div key={w} className={`rdr-heat-h ${i === last ? "now" : ""}`}>{i === last ? "now" : day(w)}</div>
           ))}
-          <div className="rdr-heat-h left" style={{ paddingLeft: 14 }}>Progress</div>
+          <TrackHead />
           {d.lines.map((l) => (
             <div key={l.id} style={{ display: "contents" }}>
               <div className="rdr-sep" />
-              <div className="rdr-heat-name">
-                {l.name}
-                <span>{l.components.slice(0, 3).map((c) => c.name).join(", ")}{l.components.length > 3 ? ", more" : ""}</span>
-              </div>
+              <div className="rdr-heat-name" title={l.components.map((c) => c.name).join(", ")}>{l.name}</div>
               {l.weekly.map((v, i) => (
                 <div
                   key={i}
@@ -305,8 +378,73 @@ function Heatmap({ d }: { d: Radar }) {
         <span>Fewer</span>
         {[0, 1, 2, 5, 12].map((v) => <span key={v} className={`rdr-cell s${step(v)}`} style={{ color: "transparent" }} />)}
         <span>More</span>
-        <span className="rdr-scale-note">In use means at least one call in the past 7 days. On mainnet means the same compiled code is on mainnet.</span>
       </div>
+    </Panel>
+  );
+}
+
+// 3. The tokenized asset suite, asset by asset.
+const SHELF_FIRST = 12; // three rows at full width, newest first
+
+function RwaShelf({ s }: { s: RwaSuite }) {
+  const [cls, setCls] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const pick = (c: string | null) => { setCls(c); setAll(false); };
+  const matching = cls ? s.assets.filter((a) => a.assetClass === cls) : s.assets;
+  const shown = all ? matching : matching.slice(0, SHELF_FIRST);
+  const onMain = s.codes.filter((c) => c.onMainnet).length;
+  return (
+    <Panel title="Tokenized assets">
+      <div className="rdr-kpis">
+        <div className="rdr-kpi">
+          <div className="rdr-kpi-num">{n(s.assets.length)}<small>demo assets</small></div>
+          <div className="rdr-kpi-foot">{n(s.issuers)} wallets, {n(s.batches)} batches</div>
+        </div>
+        <div className="rdr-kpi">
+          <div className="rdr-fun">
+            {([["issued", s.assets.length], ["can mint", s.mintable], ["minted", s.withSupply]] as const).map(([k, v]) => (
+              <div key={k} style={{ display: "contents" }}>
+                <span className="rdr-fun-k">{k}</span>
+                <span className="rdr-fun-bar"><i style={{ width: `${(v / Math.max(1, s.assets.length)) * 100}%` }} /></span>
+                <span className="rdr-fun-v">{n(v)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rdr-kpi">
+          <div className="rdr-kpi-num">{onMain}/{s.codes.length}<small>contracts on mainnet</small></div>
+          <div className="rdr-parts">
+            {s.codes.map((c) => (
+              <span key={c.codeId} className={`rdr-part ${c.onMainnet ? "on" : ""}`} title={`${c.component}: ${c.onMainnet ? "on mainnet" : "testnet only"}`} aria-label={`${c.component}, ${c.onMainnet ? "on mainnet" : "testnet only"}`} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="rdr-chips" role="group" aria-label="Filter by asset class">
+        <button type="button" className="rdr-chip" aria-pressed={cls === null} onClick={() => pick(null)}>All<b>{s.assets.length}</b></button>
+        {s.classes.map((c) => (
+          <button key={c.name} type="button" className="rdr-chip" aria-pressed={cls === c.name} onClick={() => pick(cls === c.name ? null : c.name)}>
+            {c.name}<b>{c.count}</b>
+          </button>
+        ))}
+        <span className="rdr-legend"><i />mintable</span>
+      </div>
+      <div className="rdr-assets">
+        {shown.map((a) => (
+          <div key={`${a.height}-${a.symbol}`} className={`rdr-asset ${a.mintable ? "mint" : ""}`} title={`${a.assetClass}. ${a.mintable ? "Mintable" : "Fixed supply"}${a.supply > 0 ? `, ${a.supply} minted` : ""}.`}>
+            <div className="rdr-asset-top">
+              <span className="rdr-asset-sym">{a.symbol}</span>
+              {a.supply > 0 && <span className="rdr-asset-sup mono">{a.supply.toLocaleString("en-US", { maximumFractionDigits: 6 })}</span>}
+            </div>
+            <div className="rdr-asset-desc" title={a.description}>{a.description}</div>
+          </div>
+        ))}
+      </div>
+      {matching.length > SHELF_FIRST && (
+        <button type="button" className="rdr-more" onClick={() => setAll(!all)}>
+          {all ? "Fewer" : `All ${matching.length}`}
+        </button>
+      )}
     </Panel>
   );
 }
@@ -315,7 +453,7 @@ function Heatmap({ d }: { d: Radar }) {
 function MostUsed({ d }: { d: Radar }) {
   const max = Math.max(1, ...d.topUsed.map((u) => u.calls7d));
   return (
-    <Panel title="Most used this week" sub="Calls to testnet contracts in the past 7 days, by component.">
+    <Panel title="Most called, 7 days">
       {d.topUsed.length === 0 ? (
         <p className="mono" style={{ ...MUTED, margin: 0, fontSize: "0.84rem" }}>No calls this week.</p>
       ) : (
@@ -336,7 +474,7 @@ function MostUsed({ d }: { d: Radar }) {
 }
 
 function Latest({ d }: { d: Radar }) {
-  const groups: { day: string; items: RadarContract[] }[] = [];
+  const groups: { day: string; items: RadarBatch[] }[] = [];
   for (const c of d.latest) {
     const k = c.createdAt ? day(c.createdAt) : "date unknown";
     const g = groups[groups.length - 1];
@@ -344,21 +482,29 @@ function Latest({ d }: { d: Radar }) {
     else groups.push({ day: k, items: [c] });
   }
   return (
-    <Panel title="Latest deployments" sub="Newest first, times in UTC.">
+    <Panel title="Latest, UTC">
       <div className="rdr-tl">
         {groups.map((g) => (
           <div key={g.day}>
             <div className="rdr-tl-day">{g.day}</div>
             {g.items.map((c) => (
-              <div key={`${c.createdHeight}-${c.codeId}-${c.component}`} className="rdr-tl-item">
+              <div key={`${c.createdHeight}-${c.line}`} className="rdr-tl-item">
                 <div className="rdr-tl-what">
-                  {c.component}
-                  {c.onMainnet && <span className="rdr-badge">same code on mainnet</span>}
+                  {c.count === 1 ? c.component
+                    : c.parts.length === 1 ? `${n(c.count)} × ${c.component}`
+                    : c.parts.map((p) => `${n(p.count)} ${p.component}`).join(", ")}
+                  {c.onMainnet && <span className="rdr-badge" title="Same compiled code is on mainnet">mainnet</span>}
                 </div>
                 <div className="rdr-tl-meta">
-                  {c.createdAt ? hm(c.createdAt) : ""} · {LINE_NAME[c.line]}
-                  {c.calls7d ? ` · ${n(c.calls7d)} call${c.calls7d === 1 ? "" : "s"} this week` : ""}
+                  {c.count > 1 && c.blocks > 1 && c.firstAt && c.createdAt && hm(c.firstAt) !== hm(c.createdAt) ? `${hm(c.firstAt)} to ${hm(c.createdAt)}` : c.createdAt ? hm(c.createdAt) : ""} · {LINE_NAME[c.line]}
+                  {c.calls7d ? ` · ${n(c.calls7d)} calls` : ""}
                 </div>
+                {c.symbols.length > 0 && (
+                  <details className="rdr-tl-batch">
+                    <summary>{c.symbols.length === 1 ? c.symbols[0] : "symbols"}</summary>
+                    <div className="rdr-syms">{c.symbols.map((s) => <span key={s} className="rdr-sym">{s}</span>)}</div>
+                  </details>
+                )}
               </div>
             ))}
           </div>
@@ -378,7 +524,7 @@ export default function TestnetRadarTab() {
         <Head d={null} />
         <section className="panel rdr-panel">
           <div className="rdr-wait mono" style={MUTED}>
-            {error ? "Could not scan testnet right now. Trying again in a few minutes." : "Scanning testnet contracts. The first scan after a restart takes about 20 seconds."}
+            {error ? "Testnet unreachable. Retrying in a few minutes." : "Scanning testnet, about 20 seconds."}
           </div>
         </section>
       </div>
@@ -391,13 +537,13 @@ export default function TestnetRadarTab() {
       <Head d={d} />
       <Hero d={d} />
       <div className="rdr-row"><Heatmap d={d} /></div>
+      {d.rwa && d.rwa.assets.length > 0 && <div className="rdr-row"><RwaShelf s={d.rwa} /></div>}
       <div className="rdr-row rdr-row-2">
         <MostUsed d={d} />
         <Latest d={d} />
       </div>
       <p className="rdr-foot mono" style={MUTED}>
-        Scanned {n(d.scan.codes)} code ids and {n(d.scan.contracts)} contracts at testnet block {n(d.head.height)}
-        {d.scan.complete ? "." : ", scan cut short; older contracts may be missing."} Contracts created from older code may be missed.
+        Testnet block {n(d.head.height)}, {n(d.scan.contracts)} contracts read.{d.scan.complete ? "" : " Scan cut short, some may be missing."}
       </p>
     </div>
   );

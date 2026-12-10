@@ -42,7 +42,7 @@ import AnalyticsTab from "@/components/AnalyticsTab";
 import FlowsTab from "@/components/FlowsTab";
 import FeedbackTab from "@/components/FeedbackTab";
 import NewTag, { isNew } from "@/components/NewTag";
-import { FilmPopup, FilmButton, EARN_FILM } from "@/components/StablecoinsFilm";
+import { FilmPopup, FilmButton, EARN_FILM, RADAR_FILM } from "@/components/StablecoinsFilm";
 import GovernanceTab from "@/components/GovernanceTab";
 import PassportTab from "@/components/PassportTab";
 import PortfolioPanel from "@/components/PortfolioPanel";
@@ -120,7 +120,8 @@ const PRIMARY_TABS: { id: TabId; label: string; walletOnly?: boolean }[] = [
 // opening on /today.
 const EARN_NEW_UNTIL = EARN_FILM.until;
 
-const FEATURED = { id: "stablecoins" as TabId, label: "Stablecoins", until: "2026-10-31T23:59:59Z" };
+// Ends the same day the radar film stops opening on /today.
+const FEATURED = { id: "radar" as TabId, label: "Testnet Radar", until: RADAR_FILM.until };
 
 // Phones show four links and a More button. These primaries move into the
 // More menu there, so the row fits a 393px screen without swiping.
@@ -231,7 +232,8 @@ export default function HomePage() {
   // hydrate against the deploy day. The tag waits for the client clock.
   const navClock = useClientClock();
   const earnNew = navClock && isNew(EARN_NEW_UNTIL);
-  const featuredNew = featuredLive;
+  // The link renders from the build (it has to be crawlable); the tag waits for the client clock.
+  const featuredNew = navClock && featuredLive;
   useEffect(() => {
     const center = () => {
       const c = navTabsRef.current;
@@ -796,7 +798,7 @@ export default function HomePage() {
         )}
         {activeTab === "today" && proposalIdFromUrl === null && (
           // Waits for the cookie banner so the two never stack.
-          <FilmPopup film={EARN_FILM} ready={cookieConsent !== null} />
+          <FilmPopup film={RADAR_FILM} ready={cookieConsent !== null} />
         )}
         {activeTab === "today" && (
           <TodayTab

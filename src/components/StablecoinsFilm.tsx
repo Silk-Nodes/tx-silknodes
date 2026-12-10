@@ -53,6 +53,20 @@ export const EARN_FILM: Film = {
   cardTitle: "New: Earn",
 };
 
+// Figures in this film were read from testnet when it was rendered and are
+// dated on screen. Source: the RadarFilm composition and cap-radar.mjs.
+export const RADAR_FILM: Film = {
+  src: "/media/radar-film.mp4",
+  poster: "/media/radar-film-poster.jpg",
+  until: "2026-12-31T23:59:59Z",
+  seenKey: "radar-film-v1",
+  title: "Testnet Radar, new on ALL in ONE TX",
+  sub: "What is being deployed on TX testnet, read from the chain.",
+  href: "/radar",
+  cta: "Open Testnet Radar",
+  cardTitle: "New: Testnet Radar",
+};
+
 const DELAY_MS = 3000;
 
 function seen(film: Film): boolean {
