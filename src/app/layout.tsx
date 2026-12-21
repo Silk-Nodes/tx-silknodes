@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { NO_FLASH_SCRIPT } from "@/lib/theme";
@@ -6,6 +6,14 @@ import { Umami, UMAMI_ORIGIN } from "@/components/Umami";
 
 // Phase 2: app served from its own origin; no /tx-silknodes/ prefix.
 const basePath = "";
+
+// The site ships its own light and dark themes. Declaring both stops
+// browser "auto dark" modes (Chrome, Samsung Internet, Brave, Opera night
+// mode) from recolouring the page themselves, which flipped the dark text
+// on lime buttons to white.
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+};
 
 export const metadata: Metadata = {
   // Per-page titles: each route's layout sets a short title (e.g. "Flows")

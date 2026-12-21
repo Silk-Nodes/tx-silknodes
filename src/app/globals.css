@@ -9,6 +9,7 @@
 }
 
 :root {
+  color-scheme: light;
   --bg-base: #F6FFEF;
   --bg-gradient: radial-gradient(circle at top left, #F6FFEF 0%, #DFEFD3 50%, #EDE9E0 100%);
 
@@ -123,6 +124,7 @@
    layout.tsx. Variables override the :root defaults above.
    ═══════════════════════════════════════════ */
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-base: #0a0d07;
   --bg-gradient: radial-gradient(circle at top left, #0d1209 0%, #0a0d07 50%, #080a05 100%);
 
