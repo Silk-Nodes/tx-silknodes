@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pickRpc, resetRpcChoice, SILK_RPC, SILK_LCD } from "@/lib/chain-config";
+import { pickRpc, resetRpcChoice, DIRECT_RPC, DIRECT_LCD } from "@/lib/chain-config";
 
 // TX Network (rebranded Coreum) chain config. Keplr and Cosmostation use
 // the same registry format. We feed both providers the same suggest payload
@@ -16,11 +16,9 @@ export const TX_CHAIN_ID = "coreum-mainnet-1";
 //
 // Signing now resolves a host through pickRpc(), which orders by measured lag.
 // These constants remain only as the payload handed to the wallet extension
-// for chain registration, and point at our own nodes, which are current.
-// The previously configured coreum-rpc/coreum-lcd.silknodes.io hostnames do
-// not resolve; the working endpoints are rpc/api.silknodes.io/coreum.
-const TX_RPC = SILK_RPC;
-const TX_REST = SILK_LCD;
+// for chain registration. Wallets store them, so they are public nodes.
+const TX_RPC = DIRECT_RPC;
+const TX_REST = DIRECT_LCD;
 const TX_DENOM = "ucore";
 const TX_DECIMALS = 6;
 const TX_PREFIX = "core";

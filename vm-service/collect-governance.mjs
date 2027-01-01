@@ -32,7 +32,6 @@ const { query, closePool } = DRY
   : await import("./db.mjs");
 
 const LCD_POOL = (process.env.GOV_LCD_POOL || [
-  "https://api.silknodes.io/coreum",
   "https://rest-coreum.ecostake.com",
   // Replaced coreum-api.polkachu.com on 2026-09-25, which no longer resolves.
   "https://coreum-rest.publicnode.com",

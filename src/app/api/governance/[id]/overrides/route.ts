@@ -55,7 +55,7 @@ export const revalidate = 300; // 5 min - settled props don't move; cache wins.
 const LCD_HOSTS = [
   "https://full-node.mainnet-1.coreum.dev:1317",
   "https://rest-coreum.ecostake.com",
-  "https://coreum-lcd.silknodes.io",
+  "https://coreum-rest.publicnode.com",
 ];
 const LCD = LCD_HOSTS[0];
 const UCORE_PER_TX = 1_000_000;

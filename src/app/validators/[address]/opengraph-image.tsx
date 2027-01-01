@@ -19,7 +19,7 @@ export const alt = "TX Validator";
 const LCD_HOSTS = [
   "https://full-node.mainnet-1.coreum.dev:1317",
   "https://rest-coreum.ecostake.com",
-  "https://coreum-lcd.silknodes.io",
+  "https://coreum-rest.publicnode.com",
 ];
 
 const NEON = "#B1FC03";

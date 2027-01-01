@@ -5,7 +5,7 @@ import {
   CHAIN_ID,
   DENOM,
   COIN_DECIMALS,
-  SILK_LCD,
+  PRIMARY_LCD,
   lcdGet,
   pickRpc,
   suggestChainToKeplr,
@@ -81,8 +81,8 @@ async function loadValidatorMonikers(): Promise<void> {
     let nextKey: string | null = null;
     do {
       const url: string = nextKey
-        ? `${SILK_LCD}/cosmos/staking/v1beta1/validators?pagination.limit=200&pagination.key=${encodeURIComponent(nextKey)}`
-        : `${SILK_LCD}/cosmos/staking/v1beta1/validators?pagination.limit=200`;
+        ? `${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?pagination.limit=200&pagination.key=${encodeURIComponent(nextKey)}`
+        : `${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?pagination.limit=200`;
       const res = await fetch(url);
       const data = await res.json();
       allValidators = allValidators.concat(data.validators || []);

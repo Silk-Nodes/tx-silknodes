@@ -23,7 +23,7 @@
  * delegator they earn 9.3% and 12%, and it flows into the validator income
  * estimates operators use to decide whether running a node pays.
  */
-import { SILK_LCD, SILK_RPC, fetchWithTimeout } from "./chain-config";
+import { PRIMARY_LCD, PRIMARY_RPC, fetchWithTimeout } from "./chain-config";
 
 /** Seconds in a year, the numerator the SDK assumes for blocks_per_year. */
 const SECONDS_PER_YEAR = 31_536_000;
@@ -41,7 +41,7 @@ let cached: { factor: number; blockSeconds: number; at: number } | null = null;
 async function blockTimeAt(height: number | "latest"): Promise<{ height: number; time: number } | null> {
   try {
     const path = height === "latest" ? "/block" : `/block?height=${height}`;
-    const res = await fetchWithTimeout(`${SILK_RPC}${path}`, undefined, 12_000);
+    const res = await fetchWithTimeout(`${PRIMARY_RPC}${path}`, undefined, 12_000);
     if (!res.ok) return null;
     const body = await res.json();
     const h = body?.result?.block?.header;
@@ -91,7 +91,7 @@ export async function issuanceFactor(): Promise<{ factor: number; blockSeconds: 
     const blockSeconds = (tip.time - past.time) / 1000 / (tip.height - past.height);
     if (!(blockSeconds > 0.05 && blockSeconds < 30)) return fallback;
 
-    const paramsRes = await fetchWithTimeout(`${SILK_LCD}/cosmos/mint/v1beta1/params`, undefined, 12_000);
+    const paramsRes = await fetchWithTimeout(`${PRIMARY_LCD}/cosmos/mint/v1beta1/params`, undefined, 12_000);
     if (!paramsRes.ok) return fallback;
     const configured = Number((await paramsRes.json())?.params?.blocks_per_year);
     if (!(configured > 0)) return fallback;

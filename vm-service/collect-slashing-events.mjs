@@ -57,7 +57,7 @@ import { query, closePool } from "./db.mjs";
 const LCD_HOSTS = (process.env.COREUM_LCD_HOSTS || [
   "https://full-node.mainnet-1.coreum.dev:1317",
   "https://rest-coreum.ecostake.com",
-  "https://coreum-lcd.silknodes.io",
+  "https://coreum-rest.publicnode.com",
 ].join(",")).split(",").map(s => s.trim()).filter(Boolean);
 
 const RPC_HOSTS = (process.env.COREUM_RPC_HOSTS || [

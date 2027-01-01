@@ -36,7 +36,7 @@ const DB_WRITES_ENABLED = !!process.env.PGUSER;
 // PSE score. Set JSON_WRITES=true to re-enable the legacy JSON file.
 const JSON_WRITES_ENABLED = process.env.JSON_WRITES === "true";
 
-const API = "https://api.silknodes.io/coreum";
+const API = "https://rest-coreum.ecostake.com";
 const PAGE_LIMIT = 500;
 const CONCURRENCY = 20;
 
@@ -44,8 +44,11 @@ const CONCURRENCY = 20;
 // all existed at the same moment. Unpinned, the 12:00 run on 6 Nov 2026 read
 // for 13 minutes across the PSE payout: wallets read in the first minute
 // still carried a month of score, the rest had just been reset, and the total
-// came out ~20x too large. Our node serves recent heights; the public ones
-// do not, which is why API stays on it.
+// came out ~20x too large. Not every public
+// node can do this: coreum.dev and cosmos.directory ignore the height header
+// and answer 200 with current state. ecostake honours it, checked on
+// 2027-01-01 against our own node before that was shut down (300 of 300
+// scores equal), and fetchWithRetry rejects an answer from another height.
 let HEIGHT = null;
 
 // A payout resets every score over ~60 blocks. Never snapshot inside it.
@@ -56,6 +59,8 @@ async function fetchWithRetry(url, options = {}, attempt = 1) {
     const headers = HEIGHT ? { ...(options.headers ?? {}), "x-cosmos-block-height": String(HEIGHT) } : options.headers;
     const res = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(15000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const answered = res.headers.get("grpc-metadata-x-cosmos-block-height");
+    if (HEIGHT && answered !== String(HEIGHT)) throw new Error(`asked for block ${HEIGHT}, got ${answered}`);
     return await res.json();
   } catch (err) {
     if (attempt >= 3) throw err;

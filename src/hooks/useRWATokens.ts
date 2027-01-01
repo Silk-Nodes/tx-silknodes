@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { SILK_LCD, fetchWithTimeout } from "@/lib/chain-config";
+import { PRIMARY_LCD, fetchWithTimeout } from "@/lib/chain-config";
 
 export interface SmartToken {
   denom: string;
@@ -64,7 +64,7 @@ export function useRWATokens(): RWAData & { refresh: () => void } {
 
       do {
         const paginationParam = nextKey ? `&pagination.key=${encodeURIComponent(nextKey)}` : "";
-        const url: string = `${SILK_LCD}/cosmos/bank/v1beta1/supply?pagination.limit=500${paginationParam}`;
+        const url: string = `${PRIMARY_LCD}/cosmos/bank/v1beta1/supply?pagination.limit=500${paginationParam}`;
         const res = await fetchWithTimeout(url);
         const data = await res.json();
         allDenoms.push(...(data.supply || []));
@@ -89,7 +89,7 @@ export function useRWATokens(): RWAData & { refresh: () => void } {
         const results = await Promise.allSettled(
           batch.map(async (d) => {
             try {
-              const res = await fetchWithTimeout(`${SILK_LCD}/coreum/asset/ft/v1/tokens/${d.denom}`);
+              const res = await fetchWithTimeout(`${PRIMARY_LCD}/coreum/asset/ft/v1/tokens/${d.denom}`);
               const data = await res.json();
               const token = data.token;
               return {

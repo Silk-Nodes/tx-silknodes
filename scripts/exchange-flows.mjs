@@ -12,7 +12,7 @@
 //   2. tx_search only sees what the node it is asked has indexed, and index
 //      COVERAGE is not the same as the tx_index setting. All-time deposits
 //      into one Gate address: archive 8,668, ecostake 757, polkachu 394,
-//      rpc.silknodes.io 0. That last node runs indexer = "kv" and reports
+//      our old node 0. That last node runs indexer = "kv" and reports
 //      tx_index "on"; its index simply starts a few hours back, because
 //      tx_index only fills for blocks a node actually executes, so a
 //      state-synced node has none of the history it can still serve blocks
@@ -153,7 +153,7 @@ const endTime = Math.min(anchor + windowMs, tipTime);
 /**
  * Lowest block this node can actually serve.
  *
- * earliest_block_height is not dependable: rpc.silknodes.io reports 0 while
+ * earliest_block_height is not dependable: our old node reports 0 while
  * refusing every block below 82,486,560. Trusting the field sends the binary
  * search to block 1, where it fails and looks like a different problem. So we
  * probe when the field claims full history.
@@ -216,7 +216,7 @@ async function indexedIn(fromH, toH) {
  * Lowest height this node has transactions indexed for.
  *
  * Measured, not read from config: node_info reports the tx_index SETTING,
- * which says nothing about coverage. rpc.silknodes.io reports tx_index "on"
+ * which says nothing about coverage. our old node reports tx_index "on"
  * and indexes only the last few hours, because the index fills as blocks are
  * executed and a state-synced node never executed the earlier ones.
  */
