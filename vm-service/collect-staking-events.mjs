@@ -647,7 +647,8 @@ function valoperToAccount(valoperAddr) {
 // useful context (they're often protocol-owned addresses or team holdings).
 async function fetchPSEExcludedAddresses() {
   const endpoints = [
-    "https://api.silknodes.io/coreum/tx/pse/v1/params",
+    "https://rest-coreum.ecostake.com/tx/pse/v1/params",
+    "https://coreum-rest.publicnode.com/tx/pse/v1/params",
     "https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/params",
   ];
   for (const base of endpoints) {

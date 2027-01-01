@@ -1,16 +1,14 @@
 // Wallet Passport data layer.
 //
 // One address in, a normalized snapshot out. The holdings/staking numbers
-// come straight from the Coreum LCD (via the same api.silknodes.io proxy
-// the rest of the app uses, which sends CORS headers). PSE, exchange-flow
+// come straight from the public LCD pool the rest of the app uses. PSE, exchange-flow
 // and governance data are fetched by the component from their own
 // endpoints; this file owns the on-chain read plus the behavior-badge
 // logic that turns all of it into a few human labels.
 
 import { realAnnualIssuance } from "./chain-economics";
-import { fetchWithTimeout } from "@/lib/chain-config";
+import { fetchWithTimeout, PRIMARY_LCD } from "@/lib/chain-config";
 
-const LCD_PROXY = "https://api.silknodes.io/coreum";
 const UCORE_PER_TX = 1_000_000;
 
 export interface PassportDelegation {
@@ -96,7 +94,7 @@ function ucoreToTX(amount: string | number | undefined | null): number {
 
 async function getJson(path: string): Promise<any | null> {
   try {
-    const res = await fetchWithTimeout(`${LCD_PROXY}${path}`);
+    const res = await fetchWithTimeout(`${PRIMARY_LCD}${path}`);
     if (!res.ok) return null;
     return await res.json();
   } catch {

@@ -1,5 +1,5 @@
 import type { TokenData, StakingData, ValidatorInfo, NetworkStatus, ValidatorSetEntry, ChainSnapshot } from "./types";
-import { SILK_LCD, SILK_RPC, COIN_DECIMALS, fetchWithTimeout } from "./chain-config";
+import { PRIMARY_LCD, PRIMARY_RPC, COIN_DECIMALS, fetchWithTimeout } from "./chain-config";
 import { getPSEDistributionInfo, PSE_EXCLUDED_ADDRESSES, fetchOnChainExcludedAddresses } from "./pse-calculator";
 import { realAnnualIssuance } from "./chain-economics";
 
@@ -34,7 +34,7 @@ export async function fetchTokenData(): Promise<TokenData> {
     // with the whole page on "Syncing" (2026-11-25).
     const [cgRes, supplyRes] = await Promise.allSettled([
       fetchWithTimeout("/api/coin"),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/bank/v1beta1/supply/by_denom?denom=ucore`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/bank/v1beta1/supply/by_denom?denom=ucore`),
     ]);
 
     const cgData = cgRes.status === "fulfilled" && cgRes.value.ok ? (await cgRes.value.json())?.data : null;
@@ -113,7 +113,7 @@ async function fetchExcludedPSEStake(): Promise<number> {
         batch.map(async (addr) => {
           try {
             const res = await fetchWithTimeout(
-              `${SILK_LCD}/cosmos/staking/v1beta1/delegations/${addr}?pagination.limit=200`
+              `${PRIMARY_LCD}/cosmos/staking/v1beta1/delegations/${addr}?pagination.limit=200`
             );
             const data = await res.json();
             const delegations = data.delegation_responses || [];
@@ -140,12 +140,12 @@ async function fetchExcludedPSEStake(): Promise<number> {
 export async function fetchStakingData(): Promise<StakingData> {
   try {
     const [poolRes, inflationRes, provisionsRes, distRes, valCountRes, supplyRes] = await Promise.allSettled([
-      fetchWithTimeout(`${SILK_LCD}/cosmos/staking/v1beta1/pool`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/mint/v1beta1/inflation`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/mint/v1beta1/annual_provisions`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/distribution/v1beta1/params`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.count_total=true&pagination.limit=1`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/bank/v1beta1/supply/by_denom?denom=ucore`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/staking/v1beta1/pool`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/mint/v1beta1/inflation`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/mint/v1beta1/annual_provisions`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/distribution/v1beta1/params`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.count_total=true&pagination.limit=1`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/bank/v1beta1/supply/by_denom?denom=ucore`),
     ]);
 
     const pool = poolRes.status === "fulfilled" ? await poolRes.value.json() : {};
@@ -223,7 +223,7 @@ export async function fetchValidatorSet(): Promise<ValidatorSetEntry[]> {
   do {
     const keyParam = key ? `&pagination.key=${encodeURIComponent(key)}` : "";
     const res = await fetchWithTimeout(
-      `${SILK_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100${keyParam}`,
+      `${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100${keyParam}`,
     );
     const body = await res.json();
     for (const v of body.validators || []) {
@@ -269,8 +269,8 @@ export async function fetchAllValidators(txPrice: number = 0): Promise<Validator
     // Paginate through all bonded validators
     do {
       const fetchUrl: string = nextKey
-        ? `${SILK_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100&pagination.key=${encodeURIComponent(nextKey)}`
-        : `${SILK_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100`;
+        ? `${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100&pagination.key=${encodeURIComponent(nextKey)}`
+        : `${PRIMARY_LCD}/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100`;
       const fetchRes: Response = await fetchWithTimeout(fetchUrl);
       const fetchData: any = await fetchRes.json();
       allValidators = allValidators.concat(fetchData.validators || []);
@@ -279,8 +279,8 @@ export async function fetchAllValidators(txPrice: number = 0): Promise<Validator
 
     // Fetch annual provisions and community tax in parallel
     const [provisionsRes, distRes] = await Promise.all([
-      fetchWithTimeout(`${SILK_LCD}/cosmos/mint/v1beta1/annual_provisions`),
-      fetchWithTimeout(`${SILK_LCD}/cosmos/distribution/v1beta1/params`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/mint/v1beta1/annual_provisions`),
+      fetchWithTimeout(`${PRIMARY_LCD}/cosmos/distribution/v1beta1/params`),
     ]);
     const provisionsData = await provisionsRes.json();
     const distData = await distRes.json();
@@ -329,7 +329,7 @@ export async function fetchAllValidators(txPrice: number = 0): Promise<Validator
 // === Network Status ===
 export async function fetchNetworkStatus(): Promise<NetworkStatus> {
   try {
-    const res = await fetchWithTimeout(`${SILK_RPC}/status`);
+    const res = await fetchWithTimeout(`${PRIMARY_RPC}/status`);
     const data = await res.json();
 
     return {

@@ -29,13 +29,12 @@ export const revalidate = 0;
 // Ordered LCD pool, not a single host. The page used to hardcode the first
 // one, so whenever that node went down EVERY validator page returned
 // "validator not found" as though the validator had ceased to exist. Public
-// nodes do go down: at the time of writing both coreum.dev and our own
-// coreum-lcd.silknodes.io were refusing connections while ecostake served
-// fine. LCD_HOSTS[0] stays primary; the rest are only tried on failure.
+// nodes do go down: coreum.dev once refused connections for a whole day while
+// ecostake served fine. LCD_HOSTS[0] stays primary; the rest are only tried on failure.
 const LCD_HOSTS = [
   "https://full-node.mainnet-1.coreum.dev:1317",
   "https://rest-coreum.ecostake.com",
-  "https://coreum-lcd.silknodes.io",
+  "https://coreum-rest.publicnode.com",
 ];
 // Kept so existing `${LCD}/path` template literals still resolve; every call
 // goes through getJSON, which retries the same path across the pool.

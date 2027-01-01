@@ -241,7 +241,7 @@ export async function fetchPSESchedule(): Promise<number[]> {
 
 /**
  * Fetch PSE excluded addresses directly from on-chain params.
- * Source: tx/pse/v1/params (via Silk Nodes API with LCD fallback)
+ * Source: tx/pse/v1/params (public LCD nodes, in order)
  * These addresses do NOT receive community PSE rewards.
  */
 let cachedExcludedAddresses: string[] | null = null;
@@ -252,13 +252,13 @@ export async function fetchOnChainExcludedAddresses(): Promise<string[]> {
   if (excludedFetchPromise) return excludedFetchPromise;
 
   excludedFetchPromise = (async () => {
-    // Third host added after an outage took BOTH of the first two offline at
-    // once (coreum.dev cert expired, our own node unreachable). ecostake
-    // serves the tx/pse module, verified.
+    // Three public hosts: an outage once took two of them offline together.
+    // All three serve the tx/pse module. coreum.dev goes last because it has
+    // served state far behind tip while answering 200.
     const endpoints = [
-      "https://api.silknodes.io/coreum/tx/pse/v1/params",
-      "https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/params",
       "https://rest-coreum.ecostake.com/tx/pse/v1/params",
+      "https://coreum-rest.publicnode.com/tx/pse/v1/params",
+      "https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/params",
     ];
     for (const url of endpoints) {
       try {
@@ -285,9 +285,9 @@ export async function fetchOnChainExcludedAddresses(): Promise<string[]> {
  */
 export async function fetchOnChainPSEScore(address: string): Promise<string | null> {
   const endpoints = [
-    `https://api.silknodes.io/coreum/tx/pse/v1/score/${address}`,
-    `https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/score/${address}`,
     `https://rest-coreum.ecostake.com/tx/pse/v1/score/${address}`,
+    `https://coreum-rest.publicnode.com/tx/pse/v1/score/${address}`,
+    `https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/score/${address}`,
   ];
   for (const url of endpoints) {
     try {
@@ -416,7 +416,8 @@ export async function fetchActualPSEReward(address: string): Promise<{
  */
 export async function fetchPSEClearingBalances(): Promise<{ communityBalance: number } | null> {
   const endpoints = [
-    "https://api.silknodes.io/coreum/tx/pse/v1/clearing_account_balances",
+    "https://rest-coreum.ecostake.com/tx/pse/v1/clearing_account_balances",
+    "https://coreum-rest.publicnode.com/tx/pse/v1/clearing_account_balances",
     "https://full-node.mainnet-1.coreum.dev:1317/tx/pse/v1/clearing_account_balances",
   ];
   for (const url of endpoints) {
@@ -464,7 +465,8 @@ export function categorizeExcludedAddress(address: string): ExcludedCategory {
 /** Fetch delegated stake (in TX) for a single address. Returns 0 on failure. */
 export async function fetchAddressStake(address: string): Promise<number> {
   const endpoints = [
-    `https://api.silknodes.io/coreum/cosmos/staking/v1beta1/delegations/${address}?pagination.limit=200`,
+    `https://rest-coreum.ecostake.com/cosmos/staking/v1beta1/delegations/${address}?pagination.limit=200`,
+    `https://coreum-rest.publicnode.com/cosmos/staking/v1beta1/delegations/${address}?pagination.limit=200`,
     `https://full-node.mainnet-1.coreum.dev:1317/cosmos/staking/v1beta1/delegations/${address}?pagination.limit=200`,
   ];
   for (const url of endpoints) {

@@ -29,10 +29,10 @@ export const SILK_NODES_VALIDATOR = "corevaloper1kepnaw38rymdvq5sstnnytdqqkpd0xx
 export const SILK_NODES_MONIKER = "Silk Nodes";
 export const SILK_NODES_COMMISSION = 10; // 10%
 
-// Endpoints (Coreum LCD supports CORS directly, no proxy needed)
-export const SILK_RPC = process.env.NEXT_PUBLIC_SILK_RPC || "https://rpc.silknodes.io/coreum";
-export const SILK_LCD = process.env.NEXT_PUBLIC_SILK_LCD || "https://api.silknodes.io/coreum";
-export const FALLBACK_LCD = "https://full-node.mainnet-1.coreum.dev:1317";
+// First choice in the pools below. Public nodes only: Silk Nodes shut its own
+// TX RPC and API down on 2027-01-01, so nothing here may point at silknodes.io.
+export const PRIMARY_RPC = "https://rpc-coreum.ecostake.com";
+export const PRIMARY_LCD = "https://rest-coreum.ecostake.com";
 
 /**
  * Archive nodes, which retain state from genesis (earliest_block_height 1).
@@ -52,13 +52,12 @@ export const ARCHIVE_REST = "https://archive.rest.mainnet-1.tx.org";
 /**
  * Ordered RPC pool. Transactions sign over RPC, not LCD, so a dead RPC host
  * breaks delegate/undelegate/redelegate/claim with "Failed to fetch" while
- * read-only pages look healthy. Our own node has been unreachable, and every
- * signing call pointed at it alone.
+ * read-only pages look healthy. Every signing call once pointed at a single
+ * host that was down.
  */
 export const RPC_POOL: string[] = Array.from(
   new Set([
-    SILK_RPC,
-    "https://rpc-coreum.ecostake.com",
+    PRIMARY_RPC,
     // Replaced coreum-rpc.polkachu.com on 2026-09-25. That host no longer
     // resolves in DNS from a laptop or from the production VM, so every
     // failover past ecostake paid a failed lookup for a node that is gone.
@@ -150,20 +149,17 @@ export function resetRpcChoice(): void {
 }
 
 /**
- * Ordered LCD pool. The configured host is tried first, then known-good
- * public nodes.
+ * Ordered LCD pool of public nodes.
  *
- * Our own node (coreum-lcd.silknodes.io) has gone unreachable more than
- * once, and every call site that pointed at a single host reported the
- * outage as zeros: no delegations, no balance, no rewards. A reader cannot
+ * Every call site that pointed at a single host reported an outage of that
+ * host as zeros: no delegations, no balance, no rewards. A reader cannot
  * tell "you have nothing staked" from "we could not ask". The API routes
  * were given a pool after the "validator not found" incident; the browser
  * side kept a single host until it produced the same bug on the wallet tab.
  */
 export const LCD_POOL: string[] = Array.from(
   new Set([
-    SILK_LCD,
-    "https://rest-coreum.ecostake.com",
+    PRIMARY_LCD,
     // coreum-api.polkachu.com removed 2026-09-25: no DNS record anywhere, and
     // it produced 16 ERR_NAME_NOT_RESOLVED errors on a single page load.
     // publicnode was already next in line, so nothing replaces it.
@@ -290,8 +286,8 @@ async function freshestFirst(hosts: string[]): Promise<string[]> {
 /**
  * The LCD host that last answered, remembered for the session.
  *
- * Without this the pool retried a dead host on EVERY request. With our own
- * node unreachable that meant 20+ ERR_NAME_NOT_RESOLVED in the console per
+ * Without this the pool retried a dead host on EVERY request. With the first
+ * host unreachable that meant 20+ ERR_NAME_NOT_RESOLVED in the console per
  * page load, a wasted round trip before each real one, and enough noise to
  * bury a genuine error. pickRpc already caches its choice; the LCD side did
  * not.
@@ -338,12 +334,9 @@ export async function lcdGet(path: string, timeoutMs = FETCH_TIMEOUT): Promise<R
 }
 // Endpoints published TO the wallet via experimentalSuggestChain. Keplr and
 // Leap store these, so a node that is down would be written into the user's
-// wallet config and keep failing there after our own pages recovered. These
-// deliberately use public nodes rather than whatever SILK_RPC/SILK_LCD point
-// at; our own host is still tried first for this app's own reads, via the
-// pools below.
-export const DIRECT_RPC = "https://rpc-coreum.ecostake.com";
-export const DIRECT_LCD = "https://rest-coreum.ecostake.com";
+// wallet config and keep failing there after our own pages recovered.
+export const DIRECT_RPC = PRIMARY_RPC;
+export const DIRECT_LCD = PRIMARY_LCD;
 
 // Fetch with timeout (10s default) + automatic fallback to backup LCD
 const FETCH_TIMEOUT = 10_000;
@@ -353,8 +346,8 @@ const FETCH_TIMEOUT = 10_000;
  * Fetch with a timeout, walking the LCD or RPC pool when the URL points at
  * a host in either.
  *
- * This used to try SILK_LCD once and then a single FALLBACK_LCD. With our own
- * node unreachable and that one fallback carrying an expired certificate in
+ * This used to try one host and then a single fallback. With the first
+ * unreachable and that one fallback carrying an expired certificate in
  * the browser, every one of the ~29 callers surfaced "Failed to fetch" while
  * three other healthy public nodes sat unused. Swapping the host prefix means
  * one fix covers all of them rather than 29 edits.
@@ -362,7 +355,7 @@ const FETCH_TIMEOUT = 10_000;
  * URLs outside both pools keep the plain single-shot behaviour.
  */
 export async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = FETCH_TIMEOUT): Promise<Response> {
-  // Both pools: fetchNetworkStatus calls ${SILK_RPC}/status through here, so
+  // Both pools: fetchNetworkStatus calls ${PRIMARY_RPC}/status through here, so
   // an LCD-only lookup left it pinned to a dead RPC and degrading to
   // blockHeight 0.
   const lcdBase = LCD_POOL.find((h) => url.startsWith(h));

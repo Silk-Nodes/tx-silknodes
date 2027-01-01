@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { getPSEDistributionInfo } from "@/lib/pse-calculator";
 import Tooltip from "@/components/Tooltip";
-import { SILK_LCD, fetchWithTimeout } from "@/lib/chain-config";
+import { PRIMARY_LCD, fetchWithTimeout } from "@/lib/chain-config";
 import { fetchValidatorSet } from "@/lib/api";
 import LoadingHints from "@/components/LoadingHints";
 import type { ValidatorSetEntry } from "@/lib/types";
@@ -50,7 +50,7 @@ type SortDir = "asc" | "desc";
 // with any ancestor, which is how they got that low without anyone picking it.
 const STRIP_LABEL = "rgba(255,255,255,0.72)";
 
-const LCD = SILK_LCD;
+const LCD = PRIMARY_LCD;
 const SILK_OPERATOR = "corevaloper1kepnaw38rymdvq5sstnnytdqqkpd0xxwc5eqjk";
 
 // Optional canonical-source props. When provided, the component

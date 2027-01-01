@@ -14,7 +14,7 @@ function trackEvent(action: string, params?: Record<string, any>) {
     window.gtag("event", action, params);
   }
 }
-import { fetchWithTimeout } from "@/lib/chain-config";
+import { fetchWithTimeout, PRIMARY_LCD } from "@/lib/chain-config";
 import { useTokenData } from "@/hooks/useTokenData";
 import { useWallet } from "@/hooks/useWallet";
 import { useClientClock } from "@/hooks/useClientClock";
@@ -1726,7 +1726,7 @@ function PSETab({
       // Fetch score and delegations from on-chain (with endpoint fallbacks)
       const [scoreRaw, delegRes] = await Promise.all([
         fetchOnChainPSEScore(address),
-        fetchWithTimeout(`https://api.silknodes.io/coreum/cosmos/staking/v1beta1/delegations/${address}`)
+        fetchWithTimeout(`${PRIMARY_LCD}/cosmos/staking/v1beta1/delegations/${address}`)
           .then(r => r.json()).catch(() => null),
       ]);
 
@@ -1832,7 +1832,7 @@ function PSETab({
             Check Your PSE Score
           </span>
           <span style={{ fontSize: "0.62rem", color: "rgba(177,252,3,0.5)" }}>
-            Powered by Silk Nodes API
+            Read live from the chain
           </span>
           {!wallet.connected && (
             <button
@@ -2354,9 +2354,6 @@ function ValidatorsTab({ wallet, setActiveTab, setShowWalletModal, stakingData, 
    ═══════════════════════════════════════════════════════ */
 
 const SILK_SERVICES = {
-  rpc: "https://rpc.silknodes.io/coreum",
-  api: "https://api.silknodes.io/coreum",
-  grpc: "coreum.grpc.silknodes.io:443",
   seed: "284313184f63d9f06b218a67a0e2de126b64258d@seeds.silknodes.io:15019",
   peers: [
     "a4bbd6acbf667cac630e748da7bda09c8f404135@65.108.106.172:26656",
@@ -2820,7 +2817,7 @@ function SilkNodesTab({ networkStatus, stakingData, validators, setActiveTab, wa
               <circle cx="9" cy="9" r="2" stroke="var(--accent-olive)" strokeWidth="1.2" fill="none" />
             </svg>
             <span style={{ fontWeight: 600, fontSize: "0.85rem" }}>Developer Tools</span>
-            <span className="text-xs text-light">RPC · API · Snapshots · Peers</span>
+            <span className="text-xs text-light">Snapshots · Peers</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             {!devToolsOpen && (
@@ -2859,29 +2856,7 @@ function SilkNodesTab({ networkStatus, stakingData, validators, setActiveTab, wa
               ))}
             </div>
 
-            {/* Endpoints + Snapshot side by side */}
-            <div className="responsive-grid-2" style={{ gap: 14, marginBottom: 14 }}>
-              {/* Endpoints */}
-              <div>
-                <span className="text-xs text-light" style={{ textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: 6, fontSize: "0.55rem" }}>
-                  Endpoints
-                </span>
-                {[
-                  { label: "RPC", url: SILK_SERVICES.rpc },
-                  { label: "API", url: SILK_SERVICES.api },
-                  { label: "GRPC", url: SILK_SERVICES.grpc },
-                ].map((svc) => (
-                  <div key={svc.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--tx-neon)", flexShrink: 0, boxShadow: "0 0 4px rgba(177,252,3,0.4)" }} />
-                      <span style={{ fontWeight: 600, minWidth: 34, fontSize: "0.75rem" }}>{svc.label}</span>
-                      <span className="mono text-xs" style={{ color: "var(--text-medium)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{svc.url}</span>
-                    </div>
-                    <CopyButton text={svc.url} />
-                  </div>
-                ))}
-              </div>
-
+            <div style={{ marginBottom: 14 }}>
               {/* Snapshot */}
               <div style={{ background: "var(--accent-olive)", color: "#fff", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
                 <div className="flex-between" style={{ marginBottom: 8 }}>

@@ -6,9 +6,7 @@
 //
 // Run: node scripts/check-lcd-freshness.mjs [proposalId]
 const HOSTS = [
-  "https://api.silknodes.io/coreum",
   "https://rest-coreum.ecostake.com",
-  "https://coreum-api.polkachu.com",
   "https://coreum-rest.publicnode.com",
   "https://rest.cosmos.directory/coreum",
   "https://archive.rest.mainnet-1.tx.org",
@@ -68,9 +66,8 @@ console.log("\nall responding hosts agree on the tally.");
 // delegations rather than merely wrong reads. catching_up is not enough:
 // a node reported catching_up=false at 1,166s behind tip.
 const RPCS = [
-  "https://rpc.silknodes.io/coreum",
   "https://rpc-coreum.ecostake.com",
-  "https://coreum-rpc.polkachu.com",
+  "https://coreum-rpc.publicnode.com",
   "https://archive.rpc.mainnet-1.tx.org",
   "https://full-node.mainnet-1.coreum.dev:26657",
 ];

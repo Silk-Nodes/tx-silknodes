@@ -40,7 +40,7 @@
 
 import { query, closePool } from "./db.mjs";
 
-const LCD = process.env.SILK_LCD || "https://rest-coreum.ecostake.com";
+const LCD = process.env.COREUM_LCD || "https://rest-coreum.ecostake.com";
 const LIMIT = Number(process.env.LIMIT ?? 50);
 const DRY_RUN = process.env.DRY_RUN === "1";
 const REQUEST_TIMEOUT_MS = 6000;
